@@ -1,0 +1,181 @@
+
+(function(){
+  'use strict';
+  var doc = document.documentElement;
+  doc.classList.add('js');
+  var RM = window.matchMedia('(prefers-reduced-motion: reduce)');
+  var FINE = window.matchMedia('(pointer: fine)').matches && !RM.matches;
+
+  function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+  function smooth(t){ return t*t*(3-2*t); }
+
+  /* ---------- reduced motion: сцена собрана, всё видно ---------- */
+  if (RM.matches){
+    document.querySelectorAll('.reveal,.jstep').forEach(function(el){ el.classList.add('in','on'); });
+    document.getElementById('heroTitle').classList.add('in');
+    document.querySelectorAll('.node').forEach(function(n){ n.classList.add('on'); });
+    document.querySelectorAll('.draw').forEach(function(p){ p.style.strokeDashoffset = '0'; });
+    document.getElementById('routeDot').classList.add('off');
+    document.getElementById('pct').textContent = '100';
+    return;
+  }
+
+  /* ---------- герой: раскрытие строк ---------- */
+  var heroTitle = document.getElementById('heroTitle');
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ heroTitle.classList.add('in'); }); });
+
+  /* ---------- магнитные кнопки ---------- */
+  if (FINE){
+    document.querySelectorAll('[data-magnetic]').forEach(function(btn){
+      var inner = btn.querySelector('.btn-inner');
+      if (!inner) return;
+      btn.addEventListener('mousemove', function(e){
+        var r = btn.getBoundingClientRect();
+        inner.style.setProperty('--tx', ((e.clientX - r.left - r.width/2) * .26).toFixed(1)+'px');
+        inner.style.setProperty('--ty', ((e.clientY - r.top - r.height/2) * .34).toFixed(1)+'px');
+      });
+      btn.addEventListener('mouseleave', function(){
+        inner.style.setProperty('--tx','0px'); inner.style.setProperty('--ty','0px');
+      });
+    });
+  }
+
+  /* ---------- появление по скроллу ---------- */
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(en){
+      if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+    });
+  }, {threshold:.16, rootMargin:'0px 0px -6% 0px'});
+  document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+
+  /* ---------- пауза бегущей строки ---------- */
+  var mq = document.getElementById('marquee');
+  var mqBtn = document.getElementById('mqPause');
+  mqBtn.addEventListener('click', function(){
+    var on = mq.classList.toggle('paused');
+    mqBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    mqBtn.setAttribute('aria-label', on ? 'Запустить бегущую строку' : 'Поставить бегущую строку на паузу');
+  });
+
+  /* ---------- фильтр каталога ---------- */
+  var grid = document.getElementById('catGrid');
+  var cards = Array.prototype.slice.call(grid.querySelectorAll('.cat-card'));
+  var catCount = document.getElementById('catCount');
+  var TOTAL = cards.length;
+  var chips = document.querySelectorAll('.chip');
+  chips.forEach(function(chip){
+    chip.addEventListener('click', function(){
+      chips.forEach(function(c){ c.setAttribute('aria-pressed','false'); });
+      chip.setAttribute('aria-pressed','true');
+      var tag = chip.dataset.tag, shown = 0;
+      cards.forEach(function(card){
+        var ok = tag === 'all' || card.dataset.tags.split(' ').indexOf(tag) !== -1;
+        card.classList.toggle('off', !ok);
+        if (ok) shown++;
+      });
+      catCount.textContent = 'Показано ' + shown + ' из ' + TOTAL;
+      grid.classList.remove('swap'); void grid.offsetWidth; grid.classList.add('swap');
+    });
+  });
+
+  /* ---------- чек-лист гардероба ---------- */
+  var checks = document.querySelectorAll('#checkGrid .check');
+  var checkCount = document.getElementById('checkCount');
+  checks.forEach(function(c){
+    c.addEventListener('click', function(){
+      c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      var n = document.querySelectorAll('#checkGrid .check[aria-pressed="true"]').length;
+      checkCount.textContent = 'Готово к передаче: ' + n + ' из ' + checks.length;
+      checkCount.classList.toggle('done', n === checks.length);
+    });
+  });
+
+  /* ---------- один общий кадр: скролл + указатель ---------- */
+  var track = document.getElementById('track');
+  var journey = document.getElementById('put');
+  var pct = document.getElementById('pct');
+  var mqSkew = document.querySelector('.marquee-skew');
+  var hero = document.querySelector('.hero');
+  var progress = document.querySelector('.progress');
+  var dot = document.getElementById('routeDot');
+  var steps = Array.prototype.slice.call(document.querySelectorAll('.jstep'));
+  var nodes = {
+    nA: document.getElementById('nA'), nB: document.getElementById('nB'),
+    nC1: document.getElementById('nC1'), nC2: document.getElementById('nC2'),
+    nC3: document.getElementById('nC3')
+  };
+  var paths = {
+    main: document.getElementById('pMain'),
+    b1: document.getElementById('pB1'),
+    b2: document.getElementById('pB2'),
+    b3: document.getElementById('pB3')
+  };
+  var W = { main:[0,.42], b1:[.42,.60], b2:[.60,.78], b3:[.78,.96] };
+  var NODE_AT = { nA:.02, nB:.34, nC1:.56, nC2:.74, nC3:.92 };
+  var lastY = window.scrollY, sk = 0, pPrev = -1;
+  var mx=.4, my=.3, tmx=.4, tmy=.3, running = true;
+
+  function measure(){
+    var r = track.getBoundingClientRect();
+    return { top: r.top + window.scrollY, len: Math.max(1, r.height - window.innerHeight) };
+  }
+  var trackPos = measure();
+  window.addEventListener('resize', function(){ trackPos = measure(); });
+  window.addEventListener('load', function(){ trackPos = measure(); });
+
+  document.addEventListener('visibilitychange', function(){
+    running = !document.hidden;
+    if (running) requestAnimationFrame(frame);
+  });
+
+  window.addEventListener('pointermove', function(e){
+    tmx = clamp(e.clientX / window.innerWidth, 0, 1);
+    tmy = clamp(e.clientY / window.innerHeight, 0, 1);
+  }, {passive:true});
+
+  function segT(p, w){ return smooth(clamp((p - w[0]) / (w[1] - w[0]), 0, 1)); }
+
+  function frame(){
+    if (!running) return;
+    var y = window.scrollY;
+
+    /* путь вещи: один общий прогресс */
+    var p = clamp((y - trackPos.top) / trackPos.len, 0, 1);
+    if (Math.abs(p - pPrev) > 0.0004){
+      var tMain = segT(p, W.main);
+      paths.main.style.strokeDashoffset = (1 - tMain).toFixed(4);
+      paths.b1.style.strokeDashoffset = (1 - segT(p, W.b1)).toFixed(4);
+      paths.b2.style.strokeDashoffset = (1 - segT(p, W.b2)).toFixed(4);
+      paths.b3.style.strokeDashoffset = (1 - segT(p, W.b3)).toFixed(4);
+
+      var pt = null;
+      if (p < W.main[1])      pt = paths.main.getPointAtLength(tMain * paths.main.getTotalLength());
+      else if (p < W.b1[1])   pt = paths.b1.getPointAtLength(segT(p, W.b1) * paths.b1.getTotalLength());
+      else if (p < W.b2[1])   pt = paths.b2.getPointAtLength(segT(p, W.b2) * paths.b2.getTotalLength());
+      else if (p < W.b3[1])   pt = paths.b3.getPointAtLength(segT(p, W.b3) * paths.b3.getTotalLength());
+      if (pt) dot.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ',' + pt.y.toFixed(1) + ')');
+      dot.classList.toggle('off', p >= W.b3[1]);
+
+      for (var id in NODE_AT){ nodes[id].classList.toggle('on', p >= NODE_AT[id]); }
+      steps.forEach(function(s){ s.classList.toggle('on', p >= parseFloat(s.dataset.at)); });
+      pct.textContent = Math.round(p * 100);
+      pPrev = p;
+    }
+
+    /* инерция бегущей строки */
+    var v = y - lastY; lastY = y;
+    sk += (clamp(v * .3, -6, 6) - sk) * .12;
+    mqSkew.style.transform = 'skewX(' + sk.toFixed(2) + 'deg)';
+
+    /* герой: свет и параллакс иконок за указателем */
+    mx += (tmx - mx) * .06; my += (tmy - my) * .06;
+    hero.style.setProperty('--mx', (mx*100).toFixed(2)+'%');
+    hero.style.setProperty('--my', (my*100).toFixed(2)+'%');
+    hero.style.setProperty('--px', (mx - .5).toFixed(3));
+    hero.style.setProperty('--py', (my - .5).toFixed(3));
+
+    progress.style.setProperty('--sp', clamp(y / Math.max(1, document.body.scrollHeight - window.innerHeight), 0, 1).toFixed(4));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();

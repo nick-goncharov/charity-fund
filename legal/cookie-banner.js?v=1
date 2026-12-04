@@ -1,0 +1,47 @@
+/* Cookie-баннер v2 (152-ФЗ / РКН): согласие на cookie; счётчик статистики грузится только после согласия. Self-contained. */
+(function () {
+  var MK = 114193673;
+  function loadMK() {
+    if (window.__ymL) return; window.__ymL = 1;
+    (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};m[i].l=1*new Date();k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})(window,document,'script','https://mc.yandex.ru/metrika/tag.js','ym');
+    ym(MK,'init',{ssr:true,clickmap:true,trackLinks:true,accurateTrackBounce:true,webvisor:true});
+  }
+  var c = null; try { c = localStorage.getItem('cookieConsent'); } catch (e) {}
+  if (c === 'all') { if (MK) loadMK(); return; }
+  if (c) return;
+  if (document.querySelector('.ckb')) return;
+  var ACC = '#b4512e', PRIV = '/legal/privacy.html', COOK = '/legal/cookies.html';
+  var st = document.createElement('style');
+  st.textContent = [
+    '.ckb{position:fixed;left:14px;bottom:14px;z-index:9989;max-width:440px;background:#fffdf7;',
+    'border:1px solid rgba(28,23,18,.16);border-radius:14px;box-shadow:0 14px 40px rgba(20,15,10,.22);',
+    'padding:16px 18px;font:14px/1.55 system-ui,-apple-system,\'Segoe UI\',Roboto,Arial,sans-serif;color:#2b2418}',
+    '.ckb b{display:block;margin-bottom:6px;font-size:14.5px}',
+    '.ckb p{margin:0 0 10px}',
+    '.ckb a{color:var(--ck-acc);text-decoration:underline}',
+    '.ckb-row{display:flex;gap:8px;flex-wrap:wrap}',
+    '.ckb button{font:600 13.5px system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;border-radius:999px;',
+    'padding:9px 16px;cursor:pointer;border:1.5px solid ' + ACC + '}',
+    '.ckb-yes{background:' + ACC + ';color:#fff}',
+    '.ckb-no{background:transparent;color:#2b2418;border-color:rgba(28,23,18,.25)}',
+    '@media(max-width:520px){.ckb{left:10px;right:10px;max-width:none;bottom:10px}}'
+  ].join('');
+  document.documentElement.style.setProperty('--ck-acc', ACC);
+  var el = document.createElement('div');
+  el.className = 'ckb';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Уведомление о cookie');
+  el.innerHTML = '<b>Мы используем cookie</b>' +
+    '<p>Сайт применяет cookie и аналогичные идентификаторы. Обезличенная статистика (Яндекс Метрика) включается только после вашего согласия. <a href="' + PRIV + '">Политика конфиденциальности</a> · <a href="' + COOK + '">Политика cookie</a></p>' +
+    '<div class="ckb-row"><button type="button" class="ckb-yes">Принять все</button>' +
+    '<button type="button" class="ckb-no">Только необходимое</button></div>';
+  function close(v) { try { localStorage.setItem('cookieConsent', v); } catch (e) {} el.remove(); }
+  var ys = el.querySelector('.ckb-yes'), ns = el.querySelector('.ckb-no');
+  ys.addEventListener('click', function () { close('all'); if (MK) loadMK(); });
+  ns.addEventListener('click', function () { close('essential'); });
+  function mount() {
+    document.body.appendChild(st); document.body.appendChild(el);
+    if (document.body.classList.contains('has-sticky-ad')) el.style.bottom = '132px';
+  }
+  if (document.body) mount(); else document.addEventListener('DOMContentLoaded', mount);
+})();
